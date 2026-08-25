@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>점심 메뉴 랜덤 룰렛</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #fce4ec, #f3e5f5, #e8eaf6);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            padding: 20px;
+        }
+        .container {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+            position: relative;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            font-weight: 800;
+        }
+        .roulette-wrapper {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto 20px auto;
+        }
+        /* 룰렛 상단 삼각형 포인터 */
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            border-top: 24px solid #e74c3c;
+            z-index: 10;
+            filter: drop-shadow(0 3px 2px rgba(0,0,0,0.2));
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+            transition: transform 4s cubic-bezier(0.15, 0.9, 0.2, 1);
+        }
+        button {
+            background: linear-gradient(135deg, #ff6b6b, #ee5253);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(238, 82, 83, 0.4);
+            transition: all 0.2s;
+            width: 100%;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(238, 82, 83, 0.6);
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+        button:disabled {
+            background: #bdc3c7;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 당첨 시 나타나는 화려한 모달 팝업 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .modal-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            background: white;
+            padding: 40px 30px;
+            border-radius: 24px;
+            text-align: center;
+            transform: scale(0.7);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            max-width: 350px;
+            width: 90%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        .modal-overlay.show .modal-content {
+            transform: scale(1);
+        }
+        .modal-title {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .modal-result {
+            font-size: 38px;
+            font-weight: 900;
+            color: #e74c3c;
+            margin-bottom: 25px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        .modal-close-btn {
+            background: #2ecc71;
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+            width: auto;
+            padding: 10px 30px;
+            font-size: 16px;
+            border-radius: 30px;
+        }
+        .modal-close-btn:hover {
+            background: #27ae60;
+            box-shadow: 0 6px 18px rgba(46, 204, 113, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>🍱 점심 메뉴 랜덤 룰렛</h1>
+        
+        <div class="roulette-wrapper">
+            <div class="pointer"></div>
+            <canvas id="rouletteCanvas" width="400" height="400"></canvas>
+        </div>
+
+        <button id="spinBtn">돌리기!</button>
+    </div>
+
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-content">
+            <div class="modal-title">✨ 오늘 점심 메뉴 당첨! ✨</div>
+            <div class="modal-result" id="modalResultText">짜장면</div>
+            <button class="modal-close-btn" id="closeModalBtn">한 번 더 돌리기</button>
+        </div>
+    </div>
+
+    <script>
+        const menus = ["짜장면", "짬뽕", "마라탕", "떡볶이", "돈가스", "국밥"];
+        const colors = ["#ff7675", "#fab1a0", "#ffeaa7", "#55efc4", "#74b9ff", "#a29bfe"];
+
+        const canvas = document.getElementById('rouletteCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const modalOverlay = document.getElementById('modalOverlay');
+        const modalResultText = document.getElementById('modalResultText');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+
+        const numSlices = menus.length;
+        const arcSize = (2 * Math.PI) / numSlices;
+        let currentRotation = 0;
+        let isSpinning = false;
+
+        // 룰렛 캔버스 드로잉 함수
+        function drawRoulette(rotationAngle = 0) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 10;
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(rotationAngle);
+            ctx.translate(-centerX, -centerY);
+
+            for (let i = 0; i < numSlices; i++) {
+                const startAngle = i * arcSize;
+                const endAngle = (i + 1) * arcSize;
+
+                // 조각 채우기
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 메뉴 텍스트 작성
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + arcSize / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#2c3e50";
+                ctx.font = "bold 22px 'Segoe UI', sans-serif";
+                ctx.fillText(menus[i], radius - 35, 8);
+                ctx.restore();
+            }
+
+            // 중앙 장식 원
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 30, 0, 2 * Math.PI);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+            ctx.strokeStyle = "#e0e0e0";
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // 초기 화면 렌더링
+        drawRoulette(0);
+
+        // 돌리기 버튼 클릭 이벤트
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            const randomSliceIndex = Math.floor(Math.random() * numSlices);
+            const extraRotations = 5; // 최소 5바퀴 회전
+            
+            // 각도 계산 및 회전
+            const targetAngleForSlice = (2 * Math.PI) - (randomSliceIndex * arcSize + arcSize / 2);
+            const totalRotation = currentRotation + (Math.PI * 2 * extraRotations) + ((targetAngleForSlice - (currentRotation % (Math.PI * 2)) + (Math.PI * 2)) % (Math.PI * 2));
+
+            currentRotation = totalRotation;
+            canvas.style.transform = `rotate(${currentRotation}rad)`;
+
+            // 4초 후 결과 팝업 표시
+            setTimeout(() => {
+                isSpinning = false;
+                spinBtn.disabled = false;
+
+                modalResultText.textContent = `🎉 ${menus[randomSliceIndex]}! 🎉`;
+                modalOverlay.classList.add('show');
+            }, 4000);
+        });
+
+        // 모달 닫기
+        closeModalBtn.addEventListener('click', () => {
+            modalOverlay.classList.remove('show');
+        });
+
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) {
+                modalOverlay.classList.remove('show');
+            }
+        });
+    </script>
+</body>
+</html>
